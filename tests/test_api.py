@@ -166,7 +166,6 @@ def test_dims_scopes_1():
     return ch.render(kernel)
 
 
-
 @golden
 def test_scope_fn_0():
 
@@ -202,7 +201,6 @@ def test_scope_fn_0():
 
     copy_fn = simple_copy(dims, worker_idx, elem_idx)
     strided_copy_fn = strided_copy(dims, worker_idx, elem_idx)
-
 
     @ch.kernel(ch.Params(src=ty.ptr_const(ty.f32), dst=ty.ptr_mut(ty.f32)))
     def kernel(src, dst):

@@ -2,12 +2,13 @@
 
 Cheetah is a small experimental DSL for CUDA/C++ metaprogramming in Python.
 
-It lets you define kernels and helper functions in Python using a typed, expression-based API and then render them to CUDA/C++ source code. You can also express dataflow-friendly index relationships (loops, vectorization, scoped constraints) and emit inline PTX when needed.
+It lets you define kernels and helper functions in Python using a typed, expression-based API and then render them to CUDA/C++ source code. 
+
+On top of this, we built various utility libraries. The most prominent example is index tools, which allows users to express dataflow-friendly index relationships (loops, vectorization, scoped constraints) and emit inline PTX when needed.
 
 > Note on tensors: Tensor support is explicitly targeted at PyTorch and is fairly minimal. It primarily exists to help generate wrapper code for PyTorch CUDA plugins (e.g., `torch::Tensor` arguments/allocations) rather than as a full tensor programming model.
 
-### Status
-- Early-stage and research-oriented. Expect rough edges and breaking changes.
+Cheetah is a research product. Expect rough edges!
 
 ## Installation
 
@@ -19,14 +20,7 @@ pip install -e .
 If you want to compile and run the produced code with PyTorch/pybind11, you will need a CUDA toolchain and the usual Torch extension build deps installed.
 
 
-## Public API (User Guide)
-
-This section is a practical guide to the API with examples and line-by-line explanations.
-
-### Types (`cheetah.api.ty`)
-- **Primitives**: `ty.i32`, `ty.u32`, `ty.f32`, `ty.bool`, `ty.bf16`, `ty.f16`, `ty.f64`, etc.
-- **Pointers**: `ty.ptr_mut(elem)`, `ty.ptr_const(elem)`, `ty.ptr_volatile(elem)`; use `None` elem for `void*`.
-- **Tensors (PyTorch-focused)**: `ty.tensor_mut(elem)`, `ty.tensor_const(elem)` (emitted as `torch::Tensor` with corresponding dtype). Intended primarily for wrapper code in Torch extensions.
+## Core Features
 
 ### Declaring functions
 - **Kernel** (CUDA `__global__`, must return `void`):
@@ -49,6 +43,11 @@ This section is a practical guide to the API with examples and line-by-line expl
 - Pointers: `ptr.val` for load/store, `ptr.offset(i)`, `ptr[i]` for indexing.
 - Casts: `expr.cast(ty.i32)` and pointer casts; tensors can cast to pointer via their data pointer.
 - Raw code: `ch.raw_expr("...$name...", out_ty, name=expr)` and `ch.raw_stmt("...$0...", expr)`.
+
+### Types (`cheetah.api.ty`)
+- **Primitives**: `ty.i32`, `ty.u32`, `ty.f32`, `ty.bool`, `ty.bf16`, `ty.f16`, `ty.f64`, etc.
+- **Pointers**: `ty.ptr_mut(elem)`, `ty.ptr_const(elem)`, `ty.ptr_volatile(elem)`; use `None` elem for `void*`.
+- **Tensors (PyTorch-focused)**: `ty.tensor_mut(elem)`, `ty.tensor_const(elem)` (emitted as `torch::Tensor` with corresponding dtype). Intended primarily for wrapper code in Torch extensions.
 
 ### Control flow
 - If:
@@ -85,13 +84,26 @@ This section is a practical guide to the API with examples and line-by-line expl
   - `ch.alloc_tensor(ty, count)` → `torch::Tensor`
 
 ### Inline PTX
-- Mixed positional/named outputs/inputs, volatile, memory clobber:
+- Mixed positional/named outputs/inputs, volatile:
   ```python
   (out.val,) = ch.asm("add.u32 $0, $a, $b;", ty.u32, a=a, b=b)
-  v = ch.asm("mov.u32 $0, %clock;", ch.AsmVolatile(), ty.u32)
-  ```
 
-### Index tools (`cheetah.index_tools`)
+
+### Rendering and optional binding
+- Basic:
+  ```python
+  code = ch.render(kernel_or_fn, headers=["cuda_runtime.h"])
+  ```
+- Export name and multiple entry points:
+  ```python
+  code = ch.render(("export_name", kernel))
+  code = ch.render([kernel1, ("name2", kernel2)])
+  ```
+- PyBind11 stub (single binding):
+  ```python
+  code = ch.render(("mul2", kernel), headers=["torch/extension.h"], bind=True, bind_name="mul2")  ```
+
+## Index tools (`cheetah.index_tools`)
 Index tools automate various index equations. 
 
 The structure is as follows:
@@ -123,16 +135,30 @@ Code pattern:
   ```python
   code = ch.render(("export_name", kernel))
   code = ch.render([kernel1, ("name2", kernel2)])
-  ```
-- PyBind11 stub (single binding):
-  ```python
-  code = ch.render(("mul2", kernel), headers=["torch/extension.h"], bind=True, bind_name="mul2")
-  ```
+ - PyBind11 stub with host wrapper (single binding):
+   ```python
+   # Suppose you have:
+   # @ch.kernel(ch.Params(n=ty.u32, x=ty.ptr_mut(ty.i32)))
+   # def mul2(n, x):
+   #     ...
+
+   @ch.fn(ch.Params(n=ty.u32, x=ty.tensor_mut(ty.i32)), host=True)
+   def mul2_wrapper(n, x):
+       ptr = x.cast(ty.ptr_mut(ty.i32))
+       grid = (n + ch.const(255, ty.u32)) // ch.const(256, ty.u32)
+       block = ch.const(256, ty.u32)
+       ch.raw_stmt("mul2_kernel<<<$0, $1>>>($2, $3);", grid, block, n, ptr)
+
+   code = ch.render([
+       ("mul2", mul2_wrapper),     # bound host wrapper
+       ("mul2_kernel", mul2),      # device kernel definition
+   ], headers=["cuda_runtime.h", "torch/extension.h"], bind=True, bind_name="mul2")
+   ```
 
 
 ## Worked examples 
 
-### Example 1: Minimal kernel
+### Minimal kernel
 ```python
 import cheetah.api as ch
 from cheetah.api import ty
@@ -148,20 +174,11 @@ src = ch.render(mul2)
 - Line 1–2: Import the API and types.
 - Line 4: Declare a CUDA kernel with params `n: u32`, `x: int32*` (mutable).
 - Line 5: Define the kernel body.
-- Line 6: Compute global thread index along x-dimension.
+- Line 6: Compute global thread index along x-dimension (can be automated by index tools).
 - Line 7–8: Guard the update if `i < n`; multiply `x[i]` by 2 (load/update/store on pointer).
 - Line 10: Render to CUDA/C++ source.
 
-### Example 2: Inline PTX
-```python
-@ch.kernel(ch.Params(out=ty.ptr_mut(ty.u32), a=ty.u32, b=ty.u32))
-def add_u32(out, a, b):
-    (out.val,) = ch.asm("add.u32 $0, $a, $b;", ty.u32, a=a, b=b)
-```
-- Line 1: Kernel takes `out` pointer and two `u32` scalars.
-- Line 3: Emit PTX `add.u32` with one positional output `$0` (typed `u32`) and named inputs `$a`, `$b`. Assign the resulting expression to `*out` via `out.val`.
-
-### Example 3: Shape/index constraints
+### Shape/index constraints
 ```python
 import cheetah.index_tools as ixt
 
@@ -181,20 +198,11 @@ def add_vec(out, a, b):
 print(ch.render(add_vec))
 ```
 - Lines 1–2: Import index tools and create a solver context.
-- Lines 3–7: Define dimensions and constraint `N = B * T` with known `N` and `T`.
+- Lines 3–7: Define dimensions and constraints.
 - Line 9: Declare a kernel operating on `float*` buffers.
 - Line 11: Solve sizes; `dims.init()` checks equations and prepares `Indices`.
 - Lines 12–13: Set runtime loop indices for `T` and `B` from CUDA builtins.
 - Line 14: Use `ix[N]` (the resolved linear index) to compute addresses consistently.
-
-
-## Gotchas and limitations (API behavior)
-- **Global context**: The DSL uses a module-level `core.Context()` (`cheetah.api.ctx`). Definitions are not thread-safe; avoid interleaving builds.
-- **Division rules**: `/` for floats; `//` for ints. Mismatches raise errors during IR building.
-- **Pointer casts from tensors**: `expr.cast(ptr_ty)` will first resolve a tensor expression to its data pointer when needed.
-- **Inline PTX placeholders**: `$name`/`$0` parsing is simple; stick to alnum/underscore names. Input/output sets must be disjoint.
-- **Index solver strictness**: Equations must resolve to integers (no fractions). Over/under-constrained systems raise `DimsError` with scope context.
-- **Name instrumentation**: Variable names are captured by AST rewriting at decoration time; dynamic contexts/REPL may degrade naming.
 
 
 ## Internals and codebase structure
@@ -211,11 +219,10 @@ This section explains how things are implemented and where to look in the repo.
 
 ### Data flow
 1. You write Python using `cheetah.api` constructs.
-2. The decorator (`@ch.kernel` / `@ch.fn`) instruments the function and records the body in the global `core.Context`.
+2. The decorator (`@ch.kernel` / `@ch.fn`) instruments the function and records the body in the global `core.Context` using `core_ir` expressions.
 3. `ch.render(...)` calls `internal/core_to_codegen.render(...)`:
-   - Gathers transitive function dependencies.
-   - Assigns export and internal names (with deconfliction and stable suffixing).
-   - Walks all blocks, selecting expressions to inline, and lowering to `codegen_ir`.
+   - Gathers function dependencies.
+   - Walks all blocks, selecting expressions to inline, and lowers the `core_ir` to a `codegen_ir`.
    - Emits headers, prototypes, definitions, and optional pybind11 stub.
 
 ### Naming, inlining, and effects
@@ -247,10 +254,14 @@ To compile and load via PyTorch:
 from pathlib import Path
 from torch.utils.cpp_extension import load
 
-code = ch.render(("mul2", mul2), headers=["cuda_runtime.h", "torch/extension.h"], bind=True, bind_name="mul2")
+# Assuming you defined mul2 (kernel) and mul2_wrapper (host wrapper) as above
+code = ch.render([
+    ("mul2", mul2_wrapper),
+    ("mul2_kernel", mul2),
+], headers=["cuda_runtime.h", "torch/extension.h"], bind=True, bind_name="mul2")
 (Path("/tmp")/"cheetah_mul2.cu").write_text(code)
 module = load(name="cheetah_mul2", sources=["/tmp/cheetah_mul2.cu"], verbose=True)
 ```
 
 ## License
-TBD.
+MIT.

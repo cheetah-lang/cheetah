@@ -590,7 +590,7 @@ class Indices:
             if var in new_state.indices_partial:
                 if new_state.indices_partial[var] != orig_eq_idx:
                     raise DimsError(
-                        "Variable {!r} in scope {!r} contrained by two equations:\n{}\n{}".format(
+                        "Variable {!r} is contrained by two equations in scope {!r}:\n{}\n{}".format(
                             var,
                             scope_name,
                             _render_index_eq(new_state.eqs[orig_eq_idx]),

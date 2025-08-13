@@ -1,0 +1,39 @@
+site_name: Cheetah
+site_description: CUDA metaprogramming in Python
+repo_url: https://github.com/anin/cheetah
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.tracking
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: false
+            heading_level: 2
+            docstring_style: google
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Guides:
+    - Kernels: guides/kernels.md
+    - Index tools: guides/index-tools.md
+    - Inline PTX: guides/ptx.md
+    - Torch bindings: guides/torch-bindings.md
+    - API Cookbook: guides/api-cookbook.md
+  - Internals:
+    - Overview: internals/overview.md
+    - Core IR: internals/core-ir.md
+    - Codegen IR: internals/codegen-ir.md
+    - Lowering & rendering: internals/lowering.md
+    - Naming & inlining: internals/name-and-inline.md
+    - Dims solver: internals/dims-solver.md
+  - Examples: examples/from-goldens.md
+  - Troubleshooting: troubleshooting.md
+  - API reference:
+    - cheetah.api: reference/api.md
+    - cheetah.index_tools: reference/index_tools.md
