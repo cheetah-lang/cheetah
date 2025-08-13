@@ -1,0 +1,63 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel(
+    uint32_t* out,
+    uint32_t a,
+    uint32_t b,
+    uint32_t const* p
+);
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel(
+    uint32_t* out,
+    uint32_t a,
+    uint32_t b,
+    uint32_t const* p
+) {
+    uint32_t i0;
+    asm ("add.u32 %0, %1, %2;" : "=r"(i0) : "r"(a), "r"(b));
+    *out = i0;
+    uint32_t i1;
+    asm ("add.u32 %0, %1, %2;" : "=r"(i1) : "r"(a), "r"(b));
+    *out = i1;
+    uint32_t i2;
+    asm ("add.u32 %0, %1, %2;" : "=r"(i2) : "r"(a), "r"(b));
+    *out = i2;
+    uint32_t i3;
+    asm volatile ("add.u32 %0, %1, %2;" : "=r"(i3) : "r"(a), "r"(b));
+    *out = i3;
+    uint32_t i4;
+    asm volatile ("add.u32 %0, %1, %2;" : "=r"(i4) : "r"(a), "r"(b));
+    *out = i4;
+    uint32_t i5;
+    asm ("add.u32 %0, %1, %2;" : "=r"(i5) : "r"(a), "r"(b) : "memory");
+    *out = i5;
+    uint32_t i6;
+    asm volatile ("mov.u32 %0, %%clock;" : "=r"(i6) :);
+    *out = i6;
+    asm ("st.u32 [%0], %1;" : : "l"(out), "r"(a));
+    asm ("st.u32 [%0], %1;" : : "l"(out), "r"(a + b));
+    uint32_t i7;
+    uint32_t i8;
+    uint32_t i9;
+    uint32_t i10;
+    asm ("ld.global.v4.u32 {%0, %1, %2, %3}, [%4];" : "=r"(i7), "=r"(i8), "=r"(i9), "=r"(i10) : "l"(p));
+    *out = i7 + i8 + i9 + i10;
+    uint32_t i11;
+    uint32_t i12;
+    uint32_t i13;
+    uint32_t i14;
+    asm ("ld.global.v4.u32 {%0, %1, %2, %3}, [%4];" : "=r"(i11), "=r"(i12), "=r"(i13), "=r"(i14) : "l"(p));
+    *out = i11 + i12 + i13 + i14;
+}
+
+} // namespace internal

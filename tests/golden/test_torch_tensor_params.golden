@@ -1,0 +1,24 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel(
+    torch::Tensor x,
+    torch::Tensor const y
+);
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel(
+    torch::Tensor x,
+    torch::Tensor const y
+) {
+}
+
+} // namespace internal

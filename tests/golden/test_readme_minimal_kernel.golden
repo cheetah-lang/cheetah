@@ -1,0 +1,28 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void mul2(
+    uint32_t n,
+    int32_t* x
+);
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void mul2(
+    uint32_t n,
+    int32_t* x
+) {
+    uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) {
+        x[i] = x[i] * 2;
+    }
+}
+
+} // namespace internal

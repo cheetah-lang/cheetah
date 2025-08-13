@@ -1,0 +1,28 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel(
+    float* out,
+    float const* a,
+    float const* b
+);
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel(
+    float* out,
+    float const* a,
+    float const* b
+) {
+    uint32_t global_idx = blockIdx.x * 1024U + threadIdx.x;
+    out[global_idx] = a[global_idx] + b[global_idx];
+}
+
+} // namespace internal

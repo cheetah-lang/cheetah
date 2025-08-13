@@ -1,0 +1,19 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel();
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel() {
+    torch::Tensor t = torch::zeros({16}, torch::TensorOptions().dtype(torch::kFloat).device(torch::kCUDA));
+}
+
+} // namespace internal

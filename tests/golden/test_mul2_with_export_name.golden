@@ -1,0 +1,20 @@
+// prototypes
+
+__global__
+void mul2(
+    uint32_t n,
+    int32_t* x
+);
+
+// definitions
+
+__global__
+void mul2(
+    uint32_t n,
+    int32_t* x
+) {
+    uint32_t i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) {
+        x[i] = x[i] * 2;
+    }
+}

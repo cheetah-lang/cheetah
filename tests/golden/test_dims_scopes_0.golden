@@ -1,0 +1,27 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel();
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel() {
+    uint32_t a = 13U;
+    uint32_t b0 = a / 3U;
+    uint32_t c0 = a % 3U;
+    // ix[b]: b0
+    // ix[c]: c0
+    uint32_t c1 = a / 5U;
+    uint32_t b1 = a % 5U;
+    // ix[b]: b1
+    // ix[c]: c1
+}
+
+} // namespace internal

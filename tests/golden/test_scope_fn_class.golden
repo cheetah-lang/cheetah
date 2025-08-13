@@ -1,0 +1,31 @@
+// prototypes
+
+namespace internal {
+
+__global__
+void kernel(
+    float const* src,
+    float* dst
+);
+
+} // namespace internal
+
+// definitions
+
+namespace internal {
+
+__global__
+void kernel(
+    float const* src,
+    float* dst
+) {
+    int32_t worker_idx = static_cast<int32_t>(blockIdx.x) * 1024 + static_cast<int32_t>(threadIdx.x);
+    // before copy_fn
+    for (int32_t loop_idx = 0; loop_idx < 128; loop_idx += 1) {
+        int32_t elem_idx = loop_idx * 131072 + worker_idx;
+        dst[elem_idx] = src[elem_idx];
+    }
+    // after copy_fn
+}
+
+} // namespace internal
