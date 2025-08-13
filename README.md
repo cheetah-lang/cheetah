@@ -10,6 +10,9 @@ On top of this, we built various utility libraries. The most prominent example i
 
 Cheetah is a research product. Expect rough edges!
 
+Documentation here: https://cheetah-lang.github.io/cheetah/
+
+Some highlights below!
 ## Installation
 
 ```bash
